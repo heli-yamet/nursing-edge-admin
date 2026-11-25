@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { OverviewCards } from "@/components/OverviewCards";
@@ -64,33 +63,6 @@ export default async function DashboardPage() {
           Overview counts could not be loaded.
         </p>
       )}
-
-      <div className="mt-10 flex flex-wrap gap-3">
-        <Link
-          href="/learning-evidence"
-          className="inline-flex min-h-[48px] items-center rounded-[10px] bg-[#0B7F86] px-5 text-base font-medium text-white hover:bg-[#08666C]"
-        >
-          Learning Evidence
-        </Link>
-        <Link
-          href="/audit"
-          className="inline-flex min-h-[48px] items-center rounded-[10px] border border-[#D9E1E5] bg-white px-5 text-base font-medium text-[#163A59]"
-        >
-          Audit
-        </Link>
-        <Link
-          href="/access"
-          className="inline-flex min-h-[48px] items-center rounded-[10px] border border-[#D9E1E5] bg-white px-5 text-base font-medium text-[#163A59]"
-        >
-          Manual access
-        </Link>
-        <Link
-          href="/imports"
-          className="inline-flex min-h-[48px] items-center rounded-[10px] border border-[#D9E1E5] bg-white px-5 text-base font-medium text-[#163A59]"
-        >
-          Content Imports
-        </Link>
-      </div>
     </AdminShell>
   );
 }

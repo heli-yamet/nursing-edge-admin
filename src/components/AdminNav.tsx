@@ -3,12 +3,12 @@ import { SignOutButton } from "@/components/SignOutButton";
 
 const ITEMS = [
   ["dashboard", "/dashboard", "Overview"],
-  ["evidence", "/learning-evidence", "Learning Evidence"],
   ["access", "/access", "Manual access"],
   ["learners", "/learners", "Learners"],
-  ["audit", "/audit", "Audit"],
   ["imports", "/imports", "Content Imports"],
   ["database", "/database", "Database"],
+  ["evidence", "/learning-evidence", "Learning Evidence"],
+  ["audit", "/audit", "Audit"],
 ] as const;
 
 export type AdminNavItem = (typeof ITEMS)[number][0];

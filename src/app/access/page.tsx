@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
+import { AdminAccountApprovals } from "@/components/AdminAccountApprovals";
 import { ManualGrantForm } from "@/components/ManualGrantForm";
 import { adminApi } from "@/lib/site";
 
@@ -42,10 +43,14 @@ export default async function ManualAccessPage() {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
-  const me = (await meResponse.json()) as { ok?: boolean };
-  if (!me.ok) {
+  const me = (await meResponse.json()) as {
+    ok?: boolean;
+    admin?: { role: string };
+  };
+  if (!me.ok || !me.admin) {
     redirect("/signin");
   }
+  const isSuperAdmin = me.admin.role === "SUPER_ADMIN";
 
   const listResponse = await fetch(adminApi("/api/admin/access-grants"), {
     headers: { Authorization: `Bearer ${token}` },
@@ -63,12 +68,14 @@ export default async function ManualAccessPage() {
         Manual access
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-7 text-[#24313A]">
-        Grant access to an email that has not paid. No invitation is sent. The
-        person registers themselves, and the grant links when they verify that
-        email. If they already have an account, it links the next time they
-        sign in.
+        Grant learner access to an email that has not paid. No invitation is
+        sent. The person registers themselves, and the grant links when they
+        verify that email. If they already have an account, it links the next
+        time they sign in. Super Admins can approve or reject pending admin
+        registrations below.
       </p>
       <ManualGrantForm />
+      {isSuperAdmin ? <AdminAccountApprovals /> : null}
       {grants.length > 0 ? (
         <section className="mt-10">
           <h2 className="text-xl font-semibold text-[#163A59]">Recent grants</h2>
