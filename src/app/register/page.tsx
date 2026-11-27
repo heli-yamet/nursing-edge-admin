@@ -1,6 +1,10 @@
 import { AdminAuthForm } from "@/components/AdminAuthForm";
+import { redirectSignedInAdmin } from "@/lib/admin-gate";
 
-export default function RegisterPage() {
+export const dynamic = "force-dynamic";
+
+export default async function RegisterPage() {
+  await redirectSignedInAdmin();
   return (
     <main className="mx-auto w-full max-w-[760px] px-5 py-12 sm:px-6 sm:py-16">
       <p className="text-sm font-medium tracking-wide text-[#0B7F86]">

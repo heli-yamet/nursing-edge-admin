@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { AdminAccountApprovals } from "@/components/AdminAccountApprovals";
 import { ManualGrantForm } from "@/components/ManualGrantForm";
+import { requireAdmin } from "@/lib/admin-gate";
 import { adminApi } from "@/lib/site";
 
 type GrantAttempt = {
@@ -34,23 +33,8 @@ export const metadata: Metadata = {
 };
 
 export default async function ManualAccessPage() {
-  const token = (await cookies()).get("admin_token")?.value;
-  if (!token) {
-    redirect("/signin");
-  }
-
-  const meResponse = await fetch(adminApi("/api/admin/me"), {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
-  const me = (await meResponse.json()) as {
-    ok?: boolean;
-    admin?: { role: string };
-  };
-  if (!me.ok || !me.admin) {
-    redirect("/signin");
-  }
-  const isSuperAdmin = me.admin.role === "SUPER_ADMIN";
+  const { admin, token } = await requireAdmin();
+  const isSuperAdmin = admin.role === "SUPER_ADMIN";
 
   const listResponse = await fetch(adminApi("/api/admin/access-grants"), {
     headers: { Authorization: `Bearer ${token}` },

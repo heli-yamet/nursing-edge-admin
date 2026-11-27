@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { OverviewCards } from "@/components/OverviewCards";
+import { requireAdmin } from "@/lib/admin-gate";
 import { adminApi } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -10,37 +9,17 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage() {
-  const token = (await cookies()).get("admin_token")?.value;
-  if (!token) {
-    redirect("/signin");
-  }
+  const { admin, token } = await requireAdmin();
 
-  const [meResponse, overviewResponse] = await Promise.all([
-    fetch(adminApi("/api/admin/me"), {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    }),
-    fetch(adminApi("/api/admin/overview"), {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: "no-store",
-    }),
-  ]);
-
-  const data = (await meResponse.json()) as {
-    ok?: boolean;
-    admin?: { email: string; role: string };
-  };
-
-  if (!data.ok || !data.admin) {
-    redirect("/signin");
-  }
+  const overviewResponse = await fetch(adminApi("/api/admin/overview"), {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
 
   const overviewData = (await overviewResponse.json()) as {
     ok?: boolean;
     overview?: Parameters<typeof OverviewCards>[0]["overview"];
   };
-
-  const admin = data.admin;
 
   return (
     <AdminShell current="dashboard">

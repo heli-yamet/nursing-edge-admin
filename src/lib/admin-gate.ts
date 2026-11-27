@@ -1,0 +1,51 @@
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { adminApi } from "@/lib/site";
+
+export type AdminSession = {
+  admin_id: string;
+  email: string;
+  role: string;
+  status: string;
+};
+
+async function fetchAdminMe(token: string): Promise<AdminSession | null> {
+  const response = await fetch(adminApi("/api/admin/me"), {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  const data = (await response.json()) as {
+    ok?: boolean;
+    admin?: AdminSession;
+  };
+  if (!data.ok || !data.admin) {
+    return null;
+  }
+  return data.admin;
+}
+
+export async function requireAdmin(): Promise<{
+  admin: AdminSession;
+  token: string;
+}> {
+  const token = (await cookies()).get("admin_token")?.value;
+  if (!token) {
+    redirect("/signin");
+  }
+  const admin = await fetchAdminMe(token);
+  if (!admin) {
+    redirect("/signin");
+  }
+  return { admin, token };
+}
+
+export async function redirectSignedInAdmin(): Promise<void> {
+  const token = (await cookies()).get("admin_token")?.value;
+  if (!token) {
+    return;
+  }
+  const admin = await fetchAdminMe(token);
+  if (admin) {
+    redirect("/dashboard");
+  }
+}

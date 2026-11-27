@@ -1,7 +1,11 @@
+import { redirectSignedInAdmin } from "@/lib/admin-gate";
 import { STATUS_SITE_URL } from "@/lib/site";
 import Link from "next/link";
 
-export default function Home() {
+export const dynamic = "force-dynamic";
+
+export default async function Home() {
+  await redirectSignedInAdmin();
   return (
     <main className="mx-auto flex w-full max-w-[760px] flex-1 flex-col justify-center px-5 py-16 sm:px-6">
       <p className="text-sm font-medium tracking-wide text-[#0B7F86]">

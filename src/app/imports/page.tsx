@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
+import { requireAdmin } from "@/lib/admin-gate";
 import { ContentImportForm } from "@/components/ContentImportForm";
 import { EligibilitySummary } from "@/components/EligibilitySummary";
 import { ImportTabs } from "@/components/ImportTabs";
@@ -55,19 +54,7 @@ type EligibilityReport = {
 };
 
 export default async function ContentImportsPage() {
-  const token = (await cookies()).get("admin_token")?.value;
-  if (!token) {
-    redirect("/signin");
-  }
-
-  const meResponse = await fetch(adminApi("/api/admin/me"), {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
-  const me = (await meResponse.json()) as { ok?: boolean };
-  if (!me.ok) {
-    redirect("/signin");
-  }
+  const { token } = await requireAdmin();
 
   const headers = { Authorization: `Bearer ${token}` };
   const [listResponse, linksResponse, teachingResponse] = await Promise.all([

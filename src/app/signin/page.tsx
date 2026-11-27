@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { AdminAuthForm } from "@/components/AdminAuthForm";
+import { redirectSignedInAdmin } from "@/lib/admin-gate";
 
 export const metadata: Metadata = {
   title: "Sign in",
 };
 
-export default function SignInPage() {
+export const dynamic = "force-dynamic";
+
+export default async function SignInPage() {
+  await redirectSignedInAdmin();
   return (
     <main className="mx-auto w-full max-w-[760px] px-5 py-12 sm:px-6 sm:py-16">
       <p className="text-sm font-medium tracking-wide text-[#0B7F86]">

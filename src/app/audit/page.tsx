@@ -1,31 +1,14 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import { AuditPanel } from "@/components/AuditPanel";
-import { adminApi } from "@/lib/site";
+import { requireAdmin } from "@/lib/admin-gate";
 
 export const metadata: Metadata = {
   title: "Audit",
 };
 
 export default async function AuditPage() {
-  const token = (await cookies()).get("admin_token")?.value;
-  if (!token) {
-    redirect("/signin");
-  }
-
-  const meResponse = await fetch(adminApi("/api/admin/me"), {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
-  const me = (await meResponse.json()) as {
-    ok?: boolean;
-    admin?: { role: string };
-  };
-  if (!me.ok || !me.admin) {
-    redirect("/signin");
-  }
+  await requireAdmin();
 
   return (
     <AdminShell current="audit">
