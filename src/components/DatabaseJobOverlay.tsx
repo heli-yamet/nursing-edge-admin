@@ -29,7 +29,7 @@ export function DatabaseJobOverlay() {
   const advancing = useRef(false);
   const terminal = useRef(false);
   const jobRef = useRef<Job | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const intervalRef = useRef<number | null>(null);
 
   const publishJob = (next: Job | null) => {
     jobRef.current = next;
