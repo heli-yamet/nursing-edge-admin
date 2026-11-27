@@ -28,10 +28,6 @@ export default async function DatabasePage() {
     redirect("/signin");
   }
 
-  if (data.admin.role !== "SUPER_ADMIN") {
-    redirect("/dashboard");
-  }
-
   return (
     <AdminShell current="database">
       <h1 className="text-2xl font-semibold text-[#163A59]">Database</h1>

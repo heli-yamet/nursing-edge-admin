@@ -53,7 +53,7 @@ function actionLabel(action: string): string {
   return ACTIONS.find(([id]) => id === action)?.[1] ?? action;
 }
 
-export function AuditPanel({ operator }: { operator: boolean }) {
+export function AuditPanel() {
   const [actor, setActor] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -157,39 +157,30 @@ export function AuditPanel({ operator }: { operator: boolean }) {
         <h2 className="text-lg font-semibold text-[#163A59]">
           Learner export
         </h2>
-        {operator ? (
-          <>
-            <p className="mt-2 max-w-3xl text-sm leading-6 text-[#5C6B74]">
-              Operator only. The file is keyed on the learner id from Learners.
-              It contains attempts, Review cycles, and Interview deliveries.
-              It leaves out name, email, and answer keys. Each download is
-              recorded in this list.
-            </p>
-            <div className="mt-4 flex flex-wrap items-end gap-3">
-              <label className="flex min-w-[240px] flex-1 flex-col gap-1 text-sm text-[#24313A]">
-                Learner id
-                <input
-                  value={learnerId}
-                  onChange={(event) => setLearnerId(event.target.value)}
-                  className="min-h-[48px] rounded-[10px] border border-[#D9E1E5] px-3"
-                  autoComplete="off"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => void downloadExport()}
-                disabled={exporting}
-                className="inline-flex min-h-[48px] items-center rounded-[10px] bg-[#0B7F86] px-5 text-base font-medium text-white hover:bg-[#08666C] disabled:opacity-60"
-              >
-                {exporting ? "Downloading…" : "Download export"}
-              </button>
-            </div>
-          </>
-        ) : (
-          <p className="mt-2 text-sm leading-6 text-[#5C6B74]">
-            Learner export is available on the operator account.
-          </p>
-        )}
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-[#5C6B74]">
+          The file is keyed on the learner id from Learners. It contains
+          attempts, Review cycles, and Interview deliveries. It leaves out name,
+          email, and answer keys. Each download is recorded in this list.
+        </p>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="flex min-w-[240px] flex-1 flex-col gap-1 text-sm text-[#24313A]">
+            Learner id
+            <input
+              value={learnerId}
+              onChange={(event) => setLearnerId(event.target.value)}
+              className="min-h-[48px] rounded-[10px] border border-[#D9E1E5] px-3"
+              autoComplete="off"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => void downloadExport()}
+            disabled={exporting}
+            className="inline-flex min-h-[48px] items-center rounded-[10px] bg-[#0B7F86] px-5 text-base font-medium text-white hover:bg-[#08666C] disabled:opacity-60"
+          >
+            {exporting ? "Downloading…" : "Download export"}
+          </button>
+        </div>
       </section>
 
       <section

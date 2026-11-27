@@ -38,7 +38,7 @@ export default async function AuditPage() {
         change attempts, Review cycles, Interview records, or answer keys.
       </p>
       <div className="mt-6">
-        <AuditPanel operator={me.admin.role === "SUPER_ADMIN"} />
+        <AuditPanel />
       </div>
     </AdminShell>
   );

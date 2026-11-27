@@ -30,7 +30,7 @@ export function DatabaseJobOverlay() {
   const poll = useCallback(async () => {
     const me = await adminFetch("/api/admin/me");
     const meData = (await me.json()) as { ok?: boolean; admin?: { role: string } };
-    if (!meData.ok || meData.admin?.role !== "SUPER_ADMIN") {
+    if (!meData.ok || !meData.admin) {
       return;
     }
 
