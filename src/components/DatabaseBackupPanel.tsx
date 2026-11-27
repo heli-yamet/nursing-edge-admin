@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adminFetch } from "@/lib/admin-session";
+import { armDatabaseJobTracking } from "@/lib/database-job-track";
 import { useDialogFocus } from "@/lib/dialog-focus";
 
 type BackupRow = {
@@ -89,6 +90,7 @@ export function DatabaseBackupPanel() {
         setError(data.error ?? "Backup could not start.");
         return;
       }
+      armDatabaseJobTracking();
       setBackupModalOpen(false);
       await refresh();
     } finally {
@@ -130,6 +132,7 @@ export function DatabaseBackupPanel() {
         setError(data.error ?? "Restore could not start.");
         return;
       }
+      armDatabaseJobTracking();
       setConfirmModalOpen(false);
       await refresh();
     } finally {

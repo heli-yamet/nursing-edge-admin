@@ -2,6 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { adminFetch } from "@/lib/admin-session";
+import {
+  DATABASE_JOB_ARMED_EVENT,
+  armDatabaseJobTracking,
+  disarmDatabaseJobTracking,
+  isDatabaseJobTrackingArmed,
+} from "@/lib/database-job-track";
 import { useDialogFocus } from "@/lib/dialog-focus";
 
 type Job = {
@@ -14,6 +20,8 @@ type Job = {
   error: string | null;
 };
 
+const POLL_MS = 2000;
+
 export function DatabaseJobOverlay() {
   const panelRef = useRef<HTMLDivElement>(null);
   const [job, setJob] = useState<Job | null>(null);
@@ -21,36 +29,48 @@ export function DatabaseJobOverlay() {
   const advancing = useRef(false);
   const terminal = useRef(false);
   const jobRef = useRef<Job | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const publishJob = (next: Job | null) => {
     jobRef.current = next;
     setJob(next);
   };
 
-  const poll = useCallback(async () => {
-    const me = await adminFetch("/api/admin/me");
-    const meData = (await me.json()) as { ok?: boolean; admin?: { role: string } };
-    if (!meData.ok || !meData.admin) {
-      return;
+  const stopPolling = useCallback(() => {
+    if (intervalRef.current !== null) {
+      window.clearInterval(intervalRef.current);
+      intervalRef.current = null;
     }
+  }, []);
 
+  const poll = useCallback(async () => {
     if (terminal.current && jobRef.current) {
       publishJob(jobRef.current);
       setVisible(true);
       return;
     }
 
-    const listResponse = await adminFetch("/api/admin/database-backups");
-    const listData = (await listResponse.json()) as {
+    const activeResponse = await adminFetch("/api/admin/database-backups/active");
+    const activeData = (await activeResponse.json()) as {
       ok?: boolean;
       active_job?: Job | null;
     };
-    const active = listData.active_job ?? null;
+    const active = activeData.active_job ?? null;
 
     if (!active || active.status !== "running") {
+      if (active && active.status !== "running") {
+        publishJob(active);
+        setVisible(true);
+        terminal.current = true;
+        disarmDatabaseJobTracking();
+        stopPolling();
+        return;
+      }
       if (!terminal.current) {
         setVisible(false);
         publishJob(null);
+        disarmDatabaseJobTracking();
+        stopPolling();
       }
       return;
     }
@@ -74,25 +94,55 @@ export function DatabaseJobOverlay() {
         setVisible(true);
         if (advanceData.job.status !== "running") {
           terminal.current = true;
+          disarmDatabaseJobTracking();
+          stopPolling();
         }
       }
     } finally {
       advancing.current = false;
     }
-  }, []);
+  }, [stopPolling]);
+
+  const startPolling = useCallback(() => {
+    if (intervalRef.current !== null) {
+      return;
+    }
+    void poll();
+    intervalRef.current = window.setInterval(() => {
+      void poll();
+    }, POLL_MS);
+  }, [poll]);
 
   useEffect(() => {
-    void poll();
-    const id = window.setInterval(() => {
-      void poll();
-    }, 1500);
-    return () => window.clearInterval(id);
-  }, [poll]);
+    const onArmed = () => startPolling();
+
+    if (isDatabaseJobTrackingArmed()) {
+      startPolling();
+    } else {
+      void (async () => {
+        const activeResponse = await adminFetch("/api/admin/database-backups/active");
+        const activeData = (await activeResponse.json()) as {
+          ok?: boolean;
+          active_job?: Job | null;
+        };
+        if (activeData.active_job?.status === "running") {
+          armDatabaseJobTracking();
+        }
+      })();
+    }
+
+    window.addEventListener(DATABASE_JOB_ARMED_EVENT, onArmed);
+    return () => {
+      window.removeEventListener(DATABASE_JOB_ARMED_EVENT, onArmed);
+      stopPolling();
+    };
+  }, [startPolling, stopPolling]);
 
   const close = () => {
     terminal.current = false;
     setVisible(false);
     publishJob(null);
+    disarmDatabaseJobTracking();
   };
 
   const jobStillRunning = visible && job?.status === "running";
