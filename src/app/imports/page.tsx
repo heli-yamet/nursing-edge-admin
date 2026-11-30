@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AdminShell } from "@/components/AdminShell";
 import { requireAdmin } from "@/lib/admin-gate";
+import { ContentClearAllPanel } from "@/components/ContentClearAllPanel";
 import { ContentImportForm } from "@/components/ContentImportForm";
 import { EligibilitySummary } from "@/components/EligibilitySummary";
 import { ImportTabs } from "@/components/ImportTabs";
@@ -111,6 +112,7 @@ export default async function ContentImportsPage() {
               still do not see questions.
             </p>
             <ContentImportForm />
+            <ContentClearAllPanel />
             <EligibilitySummary report={eligibility} />
             <ImportedQuestionsTable questions={questions} />
             <PriorBatches batches={batches} />
