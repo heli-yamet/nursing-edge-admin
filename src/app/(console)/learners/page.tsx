@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
-import { AdminShell } from "@/components/AdminShell";
 import { LearnersPanel } from "@/components/LearnersPanel";
-import { requireAdmin } from "@/lib/admin-gate";
 
 export const metadata: Metadata = {
   title: "Learners",
 };
 
-export default async function LearnersPage() {
-  await requireAdmin();
-
+export default function LearnersPage() {
   return (
-    <AdminShell current="learners">
+    <>
       <h1 className="text-[28px] leading-tight font-semibold text-[#163A59] sm:text-[32px]">
         Learners
       </h1>
@@ -24,6 +20,6 @@ export default async function LearnersPage() {
       <div className="mt-8">
         <LearnersPanel />
       </div>
-    </AdminShell>
+    </>
   );
 }

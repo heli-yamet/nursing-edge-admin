@@ -9,10 +9,12 @@ export function ImportTabs({
   questions,
   links,
   teaching,
+  onTabChange,
 }: {
   questions: ReactNode;
   links: ReactNode;
   teaching: ReactNode;
+  onTabChange?: (tab: ImportTab) => void;
 }) {
   const [tab, setTab] = useState<ImportTab>("questions");
   const [highlightedQuestionVersionId, setHighlightedQuestionVersionId] =
@@ -20,6 +22,7 @@ export function ImportTabs({
 
   function selectTab(next: ImportTab) {
     setTab(next);
+    onTabChange?.(next);
     if (next === "links" || next === "teaching") {
       setHighlightedQuestionVersionId(null);
     }
@@ -71,7 +74,7 @@ export function ImportTabs({
         hidden={tab !== "questions"}
         className="min-h-0 flex-1 overflow-auto"
       >
-        {questions}
+        {tab === "questions" ? questions : null}
       </div>
       <div
         id="imports-links-panel"
@@ -80,7 +83,7 @@ export function ImportTabs({
         hidden={tab !== "links"}
         className="min-h-0 flex-1 overflow-auto"
       >
-        {links}
+        {tab === "links" ? links : null}
       </div>
       <div
         id="imports-teaching-panel"
@@ -89,7 +92,7 @@ export function ImportTabs({
         hidden={tab !== "teaching"}
         className="min-h-0 flex-1 overflow-auto"
       >
-        {teaching}
+        {tab === "teaching" ? teaching : null}
       </div>
     </div>
     </ImportFocusProvider>

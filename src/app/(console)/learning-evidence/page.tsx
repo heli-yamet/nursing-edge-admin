@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
-import { AdminShell } from "@/components/AdminShell";
 import { LearningEvidencePanel } from "@/components/LearningEvidencePanel";
-import { requireAdmin } from "@/lib/admin-gate";
 
 export const metadata: Metadata = {
   title: "Learning evidence",
 };
 
-export default async function LearningEvidencePage() {
-  await requireAdmin();
-
+export default function LearningEvidencePage() {
   return (
-    <AdminShell current="evidence">
+    <>
       <h1 className="text-[28px] font-semibold leading-tight text-[#163A59] sm:text-[32px]">
         Learning Evidence
       </h1>
@@ -23,6 +19,6 @@ export default async function LearningEvidencePage() {
       <div className="mt-6">
         <LearningEvidencePanel />
       </div>
-    </AdminShell>
+    </>
   );
 }
