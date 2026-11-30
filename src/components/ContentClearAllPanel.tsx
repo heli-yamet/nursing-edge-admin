@@ -163,7 +163,11 @@ function ClearAllModal({
   useDialogFocus({
     active: true,
     panelRef,
-    onClose: busy ? () => undefined : onNo,
+    onClose: () => {
+      if (!busy) {
+        onNo();
+      }
+    },
   });
   const canConfirm = confirmInput.trim() === CONFIRM_PHRASE && !busy;
 
