@@ -250,7 +250,7 @@ export function LearningEvidencePanel() {
               className="min-h-[44px] rounded-[10px] border border-[#D9E1E5] px-3"
             >
               <option value="">All sessions</option>
-              <option value="PRACTICE">Practice</option>
+              <option value="TRAIN">Train</option>
               <option value="REVIEW">Review</option>
               <option value="CALIBRATION">Calibration</option>
             </select>

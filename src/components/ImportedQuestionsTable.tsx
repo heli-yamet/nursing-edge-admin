@@ -71,7 +71,7 @@ function poolLabel(question: ImportedQuestion): string {
   if (question.role === "CLINICAL_SIBLING_RESERVED") {
     return "Clinical";
   }
-  return "Practice";
+  return "Train";
 }
 
 export function ImportedQuestionsTable({
@@ -273,7 +273,7 @@ export function ImportedQuestionsTable({
     await postAction(
       "/api/admin/calibration-blueprints",
       selected,
-      "Those 35 questions are the Calibration set. Ordinary Practice will not use them. Learners still do not see them.",
+      "Those 35 questions are the Calibration set. Ordinary Train will not use them. Learners still do not see them.",
       "Select exactly 35 imported questions.",
     );
   }

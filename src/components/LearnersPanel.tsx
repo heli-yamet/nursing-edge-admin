@@ -10,7 +10,7 @@ function sessionTypeLabel(type: string): string {
   if (type === "CALIBRATION") {
     return "Calibration";
   }
-  return "Practice";
+  return "Train";
 }
 
 type TimelineInterview = {
@@ -57,7 +57,7 @@ type LearnerPayload = {
   access_summary: string;
   calibration_summary: string;
   activity: {
-    practice_sessions: number;
+    train_sessions: number;
     review_sessions: number;
     calibration_sessions: number;
     committed_attempts: number;
@@ -242,9 +242,9 @@ export function LearnersPanel() {
                 </dd>
               </div>
               <div>
-                <dt className="text-sm font-medium text-[#66727A]">Practice sessions</dt>
+                <dt className="text-sm font-medium text-[#66727A]">Train sessions</dt>
                 <dd className="text-base text-[#24313A]">
-                  {learner.activity.practice_sessions}
+                  {learner.activity.train_sessions}
                 </dd>
               </div>
               <div>

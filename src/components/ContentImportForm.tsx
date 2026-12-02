@@ -71,7 +71,7 @@ type ImportResponse = {
 
 function workbookRoleLabel(workbookRole: WorkbookRole): string {
   if (workbookRole.basis === "CALIBRATION_UPLOAD") {
-    return "Calibration: no role. These questions stay out of Practice.";
+    return "Calibration: no role. These questions stay out of Train.";
   }
   if (!workbookRole.role) {
     return "Role: none bound.";
@@ -80,10 +80,10 @@ function workbookRoleLabel(workbookRole: WorkbookRole): string {
     return "Role: none bound. This workbook has content sheets only.";
   }
   if (workbookRole.role === "AP_REINFORCEMENT") {
-    return "Role: Physiology (AP), from the AP_ITEMS sheet. Barred from Practice.";
+    return "Role: Physiology (AP), from the AP_ITEMS sheet. Barred from Train.";
   }
   if (workbookRole.role === "CLINICAL_SIBLING_RESERVED") {
-    return "Role: Sibling, from the file name. Barred from Practice.";
+    return "Role: Sibling, from the file name. Barred from Train.";
   }
   return "Role: Clinical core. Check the file name if these are siblings.";
 }
@@ -295,7 +295,7 @@ export function ContentImportForm() {
             {result.batch.failed_count} failed, {result.batch.unchanged_count}{" "}
             unchanged of {result.batch.line_count}. Not published.
             {result.calibration?.ok
-              ? " Saved as the Calibration set. Ordinary Practice will not use these 35."
+              ? " Saved as the Calibration set. Ordinary Train will not use these 35."
               : ""}
           </p>
           {result.workbook_role ? (

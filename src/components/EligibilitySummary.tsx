@@ -35,7 +35,7 @@ export function EligibilitySummary({
       <p className="mt-2 text-base leading-7 text-[#66727A]">
         Eligible means published, active, valid, complete, and MCQ or SATA, and
         not on the Calibration set. Staged items, paused published versions, and
-        Calibration reserved versions are imported but not Practice-eligible.
+        Calibration reserved versions are imported but not Train-eligible.
         Learners still do not see questions.
       </p>
     </section>

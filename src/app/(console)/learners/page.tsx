@@ -12,7 +12,7 @@ export default function LearnersPage() {
         Learners
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-7 text-[#24313A]">
-        Search by email for a read-only snapshot of access, Calibration, Practice
+        Search by email for a read-only snapshot of access, Calibration, and Train
         and Review activity, and a timeline of committed attempts. Review Trace
         opens from timeline entries tied to a Review cycle. Nothing here changes
         learner records.

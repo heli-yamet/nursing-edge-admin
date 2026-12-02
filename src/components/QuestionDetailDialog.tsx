@@ -304,9 +304,9 @@ function runtimeRoleLabel(role: string | null): string {
     return "Clinical sibling (reserved)";
   }
   if (role === "CLINICAL_CORE") {
-    return "Clinical core (Practice)";
+    return "Clinical core (Train)";
   }
-  return role ?? "Practice-eligible (no role row)";
+  return role ?? "Train-eligible (no role row)";
 }
 
 function publicationLabel(meta: QuestionAdminMeta): string {

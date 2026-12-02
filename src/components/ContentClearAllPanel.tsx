@@ -196,7 +196,7 @@ function ClearAllModal({
           the database.
         </p>
         <p className="mt-3 rounded-[10px] border border-[#F9D4D4] bg-[#FFF5F5] px-3 py-2 text-sm leading-6 text-[#7A2E2E]">
-          Every active learner session (Practice, Review, or Calibration) will
+          Every active learner session (Train, Review, or Calibration) will
           be ended automatically before the clear runs, so learners are not left
           on missing question content.
         </p>
