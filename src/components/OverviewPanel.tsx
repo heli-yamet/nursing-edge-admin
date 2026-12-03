@@ -51,7 +51,7 @@ export function OverviewPanel() {
         {admin?.role === "SUPER_ADMIN" ? "Super Admin" : "Admin"}
       </p>
       <h1 className="mt-2 text-[28px] leading-tight font-semibold text-[#163A59] sm:text-[32px]">
-        Overview
+        Dashboard
       </h1>
       <p className="mt-4 text-base leading-7 text-[#24313A]">
         {admin ? `Signed in as ${admin.email}.` : null}

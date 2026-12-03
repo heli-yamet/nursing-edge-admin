@@ -12,7 +12,7 @@ export function ManualAccessPageContent() {
   return (
     <>
       <h1 className="text-[28px] leading-tight font-semibold text-[#163A59] sm:text-[32px]">
-        Manual access
+        Accounts
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-7 text-[#24313A]">
         Grant learner access to an email that has not paid. No invitation is sent.

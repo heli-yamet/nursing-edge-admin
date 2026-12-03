@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ManualAccessPageContent } from "@/components/ManualAccessPageContent";
 
 export const metadata: Metadata = {
-  title: "Access grants",
+  title: "Accounts",
 };
 
-export default function ManualAccessPage() {
+export default function AccountsPage() {
   return <ManualAccessPageContent />;
 }

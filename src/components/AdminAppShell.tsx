@@ -8,9 +8,9 @@ import { SkipToMain } from "@/components/SkipToMain";
 
 const PATH_NAV: Record<string, AdminNavItem> = {
   "/dashboard": "dashboard",
-  "/access": "access",
-  "/learners": "learners",
-  "/imports": "imports",
+  "/accounts": "accounts",
+  "/learners": "accounts",
+  "/train": "train",
   "/database": "database",
   "/learning-evidence": "evidence",
   "/audit": "audit",
@@ -23,7 +23,7 @@ function navForPath(pathname: string): AdminNavItem {
 export function AdminAppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "/dashboard";
   const current = navForPath(pathname);
-  const fill = pathname === "/imports";
+  const fill = pathname === "/train";
 
   const shell = (
     <>

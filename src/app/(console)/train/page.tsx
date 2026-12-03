@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ContentImportsWorkspace } from "@/components/ContentImportsWorkspace";
 
 export const metadata: Metadata = {
-  title: "Content imports",
+  title: "Train",
 };
 
-export default function ContentImportsPage() {
+export default function TrainContentPage() {
   return <ContentImportsWorkspace />;
 }
