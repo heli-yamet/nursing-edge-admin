@@ -203,12 +203,13 @@ function NavDropdown({
                     role="menuitem"
                     aria-current={selected ? "page" : undefined}
                     onClick={() => setOpen(false)}
-                    className={`flex min-h-[48px] w-full items-center px-3 py-2 text-left text-base ${
+                    className={`flex min-h-[48px] w-full items-center gap-2 px-3 py-2 text-left text-base ${
                       selected
                         ? "bg-[#E8F5F5] font-semibold text-[#08666C]"
                         : "text-[#163A59] hover:bg-[#F7F9FA]"
                     }`}
                   >
+                    {submenuIcon(item.id)}
                     {item.label}
                   </Link>
                 );
@@ -219,6 +220,19 @@ function NavDropdown({
         : null}
     </>
   );
+}
+
+function submenuIcon(id: AdminNavItem): ReactNode {
+  switch (id) {
+    case "train":
+      return <IconTrain />;
+    case "database":
+      return <IconDatabase />;
+    case "audit":
+      return <IconAudit />;
+    default:
+      return null;
+  }
 }
 
 function Chevron({ open }: { open: boolean }) {
@@ -312,6 +326,63 @@ function IconGear() {
         stroke="currentColor"
         strokeWidth="1.4"
         strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function IconTrain() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
+      <path d="M8 6.5v11l9-5.5-9-5.5Z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function IconDatabase() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
+      <ellipse
+        cx="12"
+        cy="7"
+        rx="7.5"
+        ry="2.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M4.5 7v10c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5V7"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+    </svg>
+  );
+}
+
+function IconAudit() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" aria-hidden="true">
+      <path
+        d="M8 5.5h9.5a1.5 1.5 0 0 1 1.5 1.5v12.5H6.5a1.5 1.5 0 0 1-1.5-1.5V7a1.5 1.5 0 0 1 1.5-1.5H8Z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9.5 5.5V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v1.5M8.5 11h7M8.5 14.5h7M8.5 18h4.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
       />
     </svg>
   );
