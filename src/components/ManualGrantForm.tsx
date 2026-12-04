@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { adminFetch, readAdminToken } from "@/lib/admin-session";
 
@@ -13,8 +12,7 @@ type GrantResponse = {
   invitation_sent?: boolean | null;
 };
 
-export function ManualGrantForm() {
-  const router = useRouter();
+export function ManualGrantForm({ onGranted }: { onGranted?: () => void }) {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -49,7 +47,7 @@ export function ManualGrantForm() {
           );
         }
         setEmail("");
-        router.refresh();
+        onGranted?.();
         return;
       }
       setTone("error");

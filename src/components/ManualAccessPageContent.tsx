@@ -1,13 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import { AdminAccountApprovals } from "@/components/AdminAccountApprovals";
-import { AccessGrantsPanel } from "@/components/AccessGrantsPanel";
+import { AccountsLearnersTable } from "@/components/AccountsLearnersTable";
 import { ManualGrantForm } from "@/components/ManualGrantForm";
 import { useAdminSession } from "@/components/AdminSessionProvider";
 
 export function ManualAccessPageContent() {
   const session = useAdminSession();
   const isSuperAdmin = session.admin?.role === "SUPER_ADMIN";
+  const [reloadKey, setReloadKey] = useState(0);
 
   return (
     <>
@@ -20,9 +22,9 @@ export function ManualAccessPageContent() {
         email. If they already have an account, it links the next time they sign in.
         Super Admins can approve or reject pending admin registrations below.
       </p>
-      <ManualGrantForm />
+      <ManualGrantForm onGranted={() => setReloadKey((value) => value + 1)} />
       {isSuperAdmin ? <AdminAccountApprovals /> : null}
-      <AccessGrantsPanel />
+      <AccountsLearnersTable reloadKey={reloadKey} />
     </>
   );
 }
