@@ -145,19 +145,63 @@ export function LearnersPanel() {
         setMessage("Sign in again before searching.");
         return;
       }
-      const params = new URLSearchParams({ email: email.trim() });
-      const response = await adminFetch(`/api/admin/learners?${params}`);
-      const payload = (await response.json()) as {
+      const emailParam = email.trim();
+      const profileParams = new URLSearchParams({ email: emailParam });
+      const profileResponse = await adminFetch(
+        `/api/admin/learners/profile?${profileParams}`,
+      );
+      const profilePayload = (await profileResponse.json()) as {
         ok?: boolean;
         reason?: string;
         error?: string;
-        learner?: LearnerPayload;
+        learner?: Omit<LearnerPayload, "timeline">;
       };
-      if (!payload.ok || !payload.learner) {
-        setMessage(payload.reason ?? payload.error ?? "Could not load that learner.");
+      if (!profilePayload.ok || !profilePayload.learner) {
+        setMessage(
+          profilePayload.reason ??
+            profilePayload.error ??
+            "Could not load that learner.",
+        );
         return;
       }
-      setLearner(payload.learner);
+
+      const timeline: TimelineEntry[] = [];
+      let cursor: string | null = null;
+      for (;;) {
+        const timelineParams = new URLSearchParams({
+          email: emailParam,
+          limit: "100",
+        });
+        if (cursor) {
+          timelineParams.set("cursor", cursor);
+        }
+        const timelineResponse = await adminFetch(
+          `/api/admin/learners/timeline?${timelineParams}`,
+        );
+        const timelinePayload = (await timelineResponse.json()) as {
+          ok?: boolean;
+          reason?: string;
+          error?: string;
+          items?: TimelineEntry[];
+          next_cursor?: string | null;
+        };
+        if (!timelinePayload.ok || !timelinePayload.items) {
+          setMessage(
+            timelinePayload.reason ??
+              timelinePayload.error ??
+              "Could not load learner activity.",
+          );
+          return;
+        }
+        timeline.push(...timelinePayload.items);
+        cursor = timelinePayload.next_cursor ?? null;
+        if (!cursor) {
+          break;
+        }
+      }
+
+      timeline.sort((left, right) => left.at.localeCompare(right.at));
+      setLearner({ ...profilePayload.learner, timeline });
     } catch {
       setMessage("Could not reach the server. Try again.");
     } finally {
