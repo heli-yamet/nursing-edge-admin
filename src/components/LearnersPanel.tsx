@@ -1,6 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import {
+  useDeferredValue,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { useLearnersDirectory } from "@/components/LearnersDirectoryProvider";
+import {
+  LEARNER_COMBOBOX_OPTION_CAP,
+  learnerDirectoryLabel,
+  matchesDirectoryFilter,
+} from "@/lib/admin-learner-directory";
 import { adminFetch, readAdminToken } from "@/lib/admin-session";
 
 function sessionTypeLabel(type: string): string {
@@ -125,88 +138,201 @@ function whenLabel(value: string): string {
   return date.toLocaleString();
 }
 
+async function fetchLearnerProfile(emailParam: string): Promise<{
+  learner?: LearnerPayload;
+  message?: string;
+}> {
+  if (!readAdminToken()) {
+    return { message: "Sign in again before searching." };
+  }
+  const profileParams = new URLSearchParams({ email: emailParam });
+  const profileResponse = await adminFetch(
+    `/api/admin/learners/profile?${profileParams}`,
+  );
+  const profilePayload = (await profileResponse.json()) as {
+    ok?: boolean;
+    reason?: string;
+    error?: string;
+    learner?: Omit<LearnerPayload, "timeline">;
+  };
+  if (!profilePayload.ok || !profilePayload.learner) {
+    return {
+      message:
+        profilePayload.reason ??
+        profilePayload.error ??
+        "Could not load that learner.",
+    };
+  }
+
+  const timeline: TimelineEntry[] = [];
+  let cursor: string | null = null;
+  for (;;) {
+    const timelineParams = new URLSearchParams({
+      email: emailParam,
+      limit: "100",
+    });
+    if (cursor) {
+      timelineParams.set("cursor", cursor);
+    }
+    const timelineResponse = await adminFetch(
+      `/api/admin/learners/timeline?${timelineParams}`,
+    );
+    const timelinePayload = (await timelineResponse.json()) as {
+      ok?: boolean;
+      reason?: string;
+      error?: string;
+      items?: TimelineEntry[];
+      next_cursor?: string | null;
+    };
+    if (!timelinePayload.ok || !timelinePayload.items) {
+      return {
+        message:
+          timelinePayload.reason ??
+          timelinePayload.error ??
+          "Could not load learner activity.",
+      };
+    }
+    timeline.push(...timelinePayload.items);
+    cursor = timelinePayload.next_cursor ?? null;
+    if (!cursor) {
+      break;
+    }
+  }
+
+  timeline.sort((left, right) => left.at.localeCompare(right.at));
+  return { learner: { ...profilePayload.learner, timeline } };
+}
+
 export function LearnersPanel() {
-  const [email, setEmail] = useState("");
+  const { learners: directory, selectedEmail, selectLearner } =
+    useLearnersDirectory();
+  const [query, setQuery] = useState("");
+  const [listOpen, setListOpen] = useState(false);
+  const deferredQuery = useDeferredValue(query);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [learner, setLearner] = useState<LearnerPayload | null>(null);
+  const [learnerCache, setLearnerCache] = useState<{
+    email: string;
+    data: LearnerPayload;
+  } | null>(null);
   const [trace, setTrace] = useState<ReviewTrace | null>(null);
   const [traceBusy, setTraceBusy] = useState(false);
   const [showIds, setShowIds] = useState(false);
+  const comboboxRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
 
-  async function onSearch(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setMessage("");
-    setLearner(null);
-    setTrace(null);
-    try {
-      if (!readAdminToken()) {
-        setMessage("Sign in again before searching.");
+  const profileRows = useMemo(
+    () => directory?.filter((row) => row.profile_available) ?? [],
+    [directory],
+  );
+
+  const filteredOptions = profileRows
+    .filter((row) => matchesDirectoryFilter(row, deferredQuery))
+    .slice(0, LEARNER_COMBOBOX_OPTION_CAP);
+
+  const selectedRow = useMemo(
+    () =>
+      selectedEmail
+        ? (profileRows.find((entry) => entry.email === selectedEmail) ?? null)
+        : null,
+    [selectedEmail, profileRows],
+  );
+
+  const comboboxDisplay =
+    query || (selectedRow ? learnerDirectoryLabel(selectedRow) : "");
+
+  const learner =
+    selectedEmail && learnerCache?.email === selectedEmail
+      ? learnerCache.data
+      : null;
+
+  const trimmedQuery = comboboxDisplay.trim().toLowerCase();
+  const exactMatch = profileRows.some(
+    (row) => row.email.toLowerCase() === trimmedQuery,
+  );
+
+  useEffect(() => {
+    if (!selectedEmail) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      await undefined;
+      if (cancelled) {
         return;
       }
-      const emailParam = email.trim();
-      const profileParams = new URLSearchParams({ email: emailParam });
-      const profileResponse = await adminFetch(
-        `/api/admin/learners/profile?${profileParams}`,
-      );
-      const profilePayload = (await profileResponse.json()) as {
-        ok?: boolean;
-        reason?: string;
-        error?: string;
-        learner?: Omit<LearnerPayload, "timeline">;
-      };
-      if (!profilePayload.ok || !profilePayload.learner) {
-        setMessage(
-          profilePayload.reason ??
-            profilePayload.error ??
-            "Could not load that learner.",
-        );
-        return;
-      }
-
-      const timeline: TimelineEntry[] = [];
-      let cursor: string | null = null;
-      for (;;) {
-        const timelineParams = new URLSearchParams({
-          email: emailParam,
-          limit: "100",
-        });
-        if (cursor) {
-          timelineParams.set("cursor", cursor);
-        }
-        const timelineResponse = await adminFetch(
-          `/api/admin/learners/timeline?${timelineParams}`,
-        );
-        const timelinePayload = (await timelineResponse.json()) as {
-          ok?: boolean;
-          reason?: string;
-          error?: string;
-          items?: TimelineEntry[];
-          next_cursor?: string | null;
-        };
-        if (!timelinePayload.ok || !timelinePayload.items) {
-          setMessage(
-            timelinePayload.reason ??
-              timelinePayload.error ??
-              "Could not load learner activity.",
-          );
+      setBusy(true);
+      setMessage("");
+      setTrace(null);
+      try {
+        const result = await fetchLearnerProfile(selectedEmail);
+        if (cancelled) {
           return;
         }
-        timeline.push(...timelinePayload.items);
-        cursor = timelinePayload.next_cursor ?? null;
-        if (!cursor) {
-          break;
+        if (result.learner) {
+          setLearnerCache({ email: selectedEmail, data: result.learner });
+          return;
+        }
+        setLearnerCache(null);
+        setMessage(result.message ?? "Could not load that learner.");
+      } catch {
+        if (!cancelled) {
+          setLearnerCache(null);
+          setMessage("Could not reach the server. Try again.");
+        }
+      } finally {
+        if (!cancelled) {
+          setBusy(false);
         }
       }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedEmail]);
 
-      timeline.sort((left, right) => left.at.localeCompare(right.at));
-      setLearner({ ...profilePayload.learner, timeline });
-    } catch {
-      setMessage("Could not reach the server. Try again.");
-    } finally {
-      setBusy(false);
+  useEffect(() => {
+    if (!listOpen) {
+      return;
     }
+    function onPointer(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) {
+        return;
+      }
+      if (comboboxRef.current?.contains(target)) {
+        return;
+      }
+      setListOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setListOpen(false);
+      }
+    }
+    window.addEventListener("mousedown", onPointer);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onPointer);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [listOpen]);
+
+  function pickLearner(email: string, label: string) {
+    setQuery(label);
+    setListOpen(false);
+    selectLearner(email);
+  }
+
+  function onQueryChange(value: string) {
+    setQuery(value);
+    if (
+      selectedEmail &&
+      value.trim().toLowerCase() !== selectedEmail.toLowerCase()
+    ) {
+      selectLearner(null);
+    }
+    setListOpen(true);
   }
 
   async function openTrace(cycleId: string) {
@@ -240,26 +366,81 @@ export function LearnersPanel() {
 
   return (
     <div className="flex flex-col gap-8">
-      <form onSubmit={onSearch} className="flex max-w-xl flex-col gap-3 sm:flex-row sm:items-end">
-        <label className="flex flex-1 flex-col gap-1 text-sm font-medium text-[#163A59]">
-          Learner email
+      <div ref={comboboxRef} className="relative max-w-xl">
+        <label
+          className="flex flex-col gap-1 text-sm font-medium text-[#163A59]"
+          htmlFor="learner-combobox"
+        >
+          Find learner
           <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            id="learner-combobox"
+            type="search"
+            role="combobox"
+            aria-expanded={listOpen}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            value={comboboxDisplay}
+            onChange={(event) => onQueryChange(event.target.value)}
+            onFocus={() => setListOpen(true)}
+            placeholder="Name or email"
             className="min-h-[48px] rounded-[10px] border border-[#D9E1E5] px-3 text-base font-normal text-[#24313A]"
             autoComplete="off"
-            required
           />
         </label>
-        <button
-          type="submit"
-          disabled={busy}
-          className="min-h-[48px] rounded-[10px] bg-[#0B7F86] px-5 text-base font-semibold text-white disabled:opacity-60"
-        >
-          {busy ? "Searching…" : "Search"}
-        </button>
-      </form>
+        {listOpen && profileRows.length > 0 ? (
+          <ul
+            id={listId}
+            role="listbox"
+            className="absolute z-10 mt-1 max-h-72 w-full overflow-auto rounded-[10px] border border-[#D9E1E5] bg-white py-1 shadow-lg"
+          >
+            {filteredOptions.length === 0 ? (
+              <li className="px-3 py-2 text-sm text-[#66727A]">No matches</li>
+            ) : (
+              filteredOptions.map((row) => (
+                <li
+                  key={row.learner_id ?? row.email}
+                  role="option"
+                  aria-selected={row.email === selectedEmail}
+                >
+                  <button
+                    type="button"
+                    className="flex w-full flex-col items-start px-3 py-2 text-left text-sm hover:bg-[#F7F9FA]"
+                    onClick={() =>
+                      pickLearner(row.email, learnerDirectoryLabel(row))
+                    }
+                  >
+                    <span className="font-medium text-[#163A59]">
+                      {row.first_name || row.email}
+                    </span>
+                    <span className="text-[#66727A]">{row.email}</span>
+                  </button>
+                </li>
+              ))
+            )}
+            {profileRows.length > LEARNER_COMBOBOX_OPTION_CAP &&
+            filteredOptions.length >= LEARNER_COMBOBOX_OPTION_CAP ? (
+              <li className="border-t border-[#D9E1E5] px-3 py-2 text-xs text-[#66727A]">
+                Type more to narrow the list.
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+        {busy ? (
+          <p className="mt-2 text-sm text-[#66727A]" role="status">
+            Loading learner…
+          </p>
+        ) : null}
+        {!selectedEmail && !busy && directory && directory.length > 0 ? (
+          <p className="mt-2 text-sm text-[#66727A]">
+            Choose a learner from the list, or open one from Accounts.
+          </p>
+        ) : null}
+        {trimmedQuery && !exactMatch && !selectedEmail && !listOpen ? (
+          <p className="mt-2 text-sm text-[#66727A]">
+            Pick a learner from the suggestions.
+          </p>
+        ) : null}
+      </div>
 
       {message ? (
         <p className="text-base text-[#8B2E2E]" role="status">

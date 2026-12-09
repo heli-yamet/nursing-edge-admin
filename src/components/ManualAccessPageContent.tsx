@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
 import { AdminAccountApprovals } from "@/components/AdminAccountApprovals";
 import { AccountsLearnersTable } from "@/components/AccountsLearnersTable";
 import { ManualGrantForm } from "@/components/ManualGrantForm";
 import { useAdminSession } from "@/components/AdminSessionProvider";
+import { useLearnersDirectory } from "@/components/LearnersDirectoryProvider";
 
 export function ManualAccessPageContent() {
   const session = useAdminSession();
   const isSuperAdmin = session.admin?.role === "SUPER_ADMIN";
-  const [reloadKey, setReloadKey] = useState(0);
+  const { reload } = useLearnersDirectory();
 
   return (
     <>
@@ -24,9 +24,9 @@ export function ManualAccessPageContent() {
         sign in. Super Admins can approve or reject pending admin registrations
         here as well.
       </p>
-      <ManualGrantForm onGranted={() => setReloadKey((value) => value + 1)} />
+      <ManualGrantForm onGranted={reload} />
       {isSuperAdmin ? <AdminAccountApprovals /> : null}
-      <AccountsLearnersTable reloadKey={reloadKey} />
+      <AccountsLearnersTable />
     </>
   );
 }

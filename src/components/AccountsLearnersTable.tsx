@@ -1,18 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { useAdminSession } from "@/components/AdminSessionProvider";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  ACCOUNTS_LEARNERS_TABLE_PAGE,
+  type AdminLearnerDirectoryRow,
+} from "@/lib/admin-learner-directory";
+import { useLearnersDirectory } from "@/components/LearnersDirectoryProvider";
 import { adminFetch } from "@/lib/admin-session";
-
-type LearnerRow = {
-  learner_id: string | null;
-  entitlement_id: string | null;
-  email: string;
-  first_name: string;
-  status: string;
-  created_at: string;
-  request_context: string | null;
-};
 
 function whenLabel(value: string): string {
   const date = new Date(value);
@@ -22,53 +17,47 @@ function whenLabel(value: string): string {
   return date.toLocaleString();
 }
 
-export function AccountsLearnersTable({ reloadKey }: { reloadKey: number }) {
-  const session = useAdminSession();
-  const [learners, setLearners] = useState<LearnerRow[] | null>(null);
-  const [error, setError] = useState("");
-  const [dialogRow, setDialogRow] = useState<LearnerRow | null>(null);
+function AccountsLearnersTableBody({
+  learners,
+  onOpenProfile,
+  onReload,
+}: {
+  learners: AdminLearnerDirectoryRow[];
+  onOpenProfile: (row: AdminLearnerDirectoryRow) => void;
+  onReload: () => void;
+}) {
+  const [dialogRow, setDialogRow] = useState<AdminLearnerDirectoryRow | null>(null);
   const [actionMessage, setActionMessage] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
-
-  const loadLearners = useCallback(async () => {
-    try {
-      const response = await adminFetch("/api/admin/learners");
-      const data = (await response.json()) as {
-        ok?: boolean;
-        learners?: LearnerRow[];
-        error?: string;
-      };
-      if (!data.ok) {
-        setError(data.error ?? "Could not load learners.");
-        setLearners([]);
-        return;
-      }
-      setError("");
-      setLearners(data.learners ?? []);
-    } catch {
-      setError("Could not reach the server. Try again.");
-      setLearners([]);
-    }
-  }, []);
+  const [visibleCount, setVisibleCount] = useState(ACCOUNTS_LEARNERS_TABLE_PAGE);
+  const scrollRootRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLTableRowElement>(null);
 
   useEffect(() => {
-    if (session.phase !== "ready") {
+    const root = scrollRootRef.current;
+    const sentinel = sentinelRef.current;
+    if (!root || !sentinel) {
       return;
     }
-    let cancelled = false;
-    void (async () => {
-      await loadLearners();
-      if (cancelled) {
-        return;
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [session.phase, reloadKey, loadLearners]);
+    if (visibleCount >= learners.length) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisibleCount((value) =>
+            Math.min(value + ACCOUNTS_LEARNERS_TABLE_PAGE, learners.length),
+          );
+        }
+      },
+      { root, rootMargin: "120px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [learners.length, visibleCount]);
 
   async function decide(
-    row: LearnerRow,
+    row: AdminLearnerDirectoryRow,
     decision: "approve" | "reject",
     event?: React.MouseEvent,
   ) {
@@ -93,7 +82,7 @@ export function AccountsLearnersTable({ reloadKey }: { reloadKey: number }) {
       };
       if (data.result?.ok) {
         setDialogRow(null);
-        await loadLearners();
+        onReload();
         return;
       }
       setActionMessage(data.result?.reason ?? "Action failed.");
@@ -104,53 +93,54 @@ export function AccountsLearnersTable({ reloadKey }: { reloadKey: number }) {
     }
   }
 
-  if (learners === null) {
-    return null;
-  }
+  const onRowClick = (row: AdminLearnerDirectoryRow) => {
+    if (row.profile_available) {
+      onOpenProfile(row);
+      return;
+    }
+    if (row.status === "Pending") {
+      setDialogRow(row);
+      setActionMessage("");
+    }
+  };
 
-  const pending = (row: LearnerRow) => row.status === "Pending";
+  const visible = learners.slice(0, visibleCount);
+  const pending = (row: AdminLearnerDirectoryRow) => row.status === "Pending";
 
   return (
-    <section className="mt-10">
-      <h2 className="text-xl font-semibold text-[#163A59]">Learners</h2>
-      {error ? (
-        <p className="mt-4 text-base text-[#9B2C2C]" role="alert">
-          {error}
-        </p>
-      ) : null}
+    <>
       {actionMessage ? (
         <p className="mt-4 text-base text-[#9B2C2C]" role="alert">
           {actionMessage}
         </p>
       ) : null}
-      {learners.length === 0 && !error ? (
-        <p className="mt-4 text-base text-[#66727A]">No learners yet.</p>
-      ) : null}
-      {learners.length > 0 ? (
-        <div className="mt-4 overflow-auto rounded-[10px] border border-[#D9E1E5] bg-white">
-          <table className="min-w-full text-left text-sm">
-            <thead className="bg-[#F7F9FA] text-[#163A59]">
-              <tr>
-                <th className="px-3 py-2 font-medium">Email</th>
-                <th className="px-3 py-2 font-medium">Name</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2 font-medium">Created</th>
-                <th className="px-3 py-2 font-medium w-24">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {learners.map((learner) => (
+      <div
+        ref={scrollRootRef}
+        className="mt-4 max-h-[min(70vh,640px)] overflow-auto rounded-[10px] border border-[#D9E1E5] bg-white"
+      >
+        <table className="min-w-full text-left text-sm">
+          <thead className="sticky top-0 z-[1] bg-[#F7F9FA] text-[#163A59]">
+            <tr>
+              <th className="px-3 py-2 font-medium">Email</th>
+              <th className="px-3 py-2 font-medium">Name</th>
+              <th className="px-3 py-2 font-medium">Status</th>
+              <th className="px-3 py-2 font-medium">Created</th>
+              <th className="px-3 py-2 font-medium w-28">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((learner) => {
+              const clickable = learner.profile_available || pending(learner);
+              return (
                 <tr
-                  key={learner.learner_id ?? `pending-${learner.entitlement_id ?? learner.email}`}
+                  key={
+                    learner.learner_id ??
+                    `pending-${learner.entitlement_id ?? learner.email}`
+                  }
                   className={`border-t border-[#D9E1E5] ${
-                    pending(learner) ? "cursor-pointer hover:bg-[#F7F9FA]" : ""
+                    clickable ? "cursor-pointer hover:bg-[#F7F9FA]" : ""
                   }`}
-                  onClick={() => {
-                    if (pending(learner)) {
-                      setDialogRow(learner);
-                      setActionMessage("");
-                    }
-                  }}
+                  onClick={() => onRowClick(learner)}
                 >
                   <td className="px-3 py-2 align-top">{learner.email}</td>
                   <td className="px-3 py-2 align-top">{learner.first_name}</td>
@@ -159,7 +149,19 @@ export function AccountsLearnersTable({ reloadKey }: { reloadKey: number }) {
                     {whenLabel(learner.created_at)}
                   </td>
                   <td className="px-3 py-2 align-top">
-                    {pending(learner) ? (
+                    {learner.profile_available ? (
+                      <button
+                        type="button"
+                        title="View learner"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onOpenProfile(learner);
+                        }}
+                        className="inline-flex min-h-9 items-center rounded-[8px] border border-[#D9E1E5] px-2 text-sm font-medium text-[#0B7F86] hover:bg-[#E8F6F7]"
+                      >
+                        View
+                      </button>
+                    ) : pending(learner) ? (
                       <div className="flex gap-2">
                         <button
                           type="button"
@@ -187,11 +189,21 @@ export function AccountsLearnersTable({ reloadKey }: { reloadKey: number }) {
                     ) : null}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : null}
+              );
+            })}
+            {visibleCount < learners.length ? (
+              <tr ref={sentinelRef}>
+                <td
+                  colSpan={5}
+                  className="border-t border-[#D9E1E5] px-3 py-3 text-center text-sm text-[#66727A]"
+                >
+                  Loading more…
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
 
       {dialogRow ? (
         <div
@@ -250,6 +262,49 @@ export function AccountsLearnersTable({ reloadKey }: { reloadKey: number }) {
             </div>
           </div>
         </div>
+      ) : null}
+    </>
+  );
+}
+
+export function AccountsLearnersTable() {
+  const router = useRouter();
+  const { learners, error, directoryVersion, selectLearner, reload } =
+    useLearnersDirectory();
+
+  const openProfile = useCallback(
+    (row: AdminLearnerDirectoryRow) => {
+      if (!row.profile_available) {
+        return;
+      }
+      selectLearner(row.email);
+      router.push("/learners");
+    },
+    [router, selectLearner],
+  );
+
+  if (learners === null) {
+    return null;
+  }
+
+  return (
+    <section className="mt-10">
+      <h2 className="text-xl font-semibold text-[#163A59]">Learners</h2>
+      {error ? (
+        <p className="mt-4 text-base text-[#9B2C2C]" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {learners.length === 0 && !error ? (
+        <p className="mt-4 text-base text-[#66727A]">No learners yet.</p>
+      ) : null}
+      {learners.length > 0 ? (
+        <AccountsLearnersTableBody
+          key={directoryVersion}
+          learners={learners}
+          onOpenProfile={openProfile}
+          onReload={reload}
+        />
       ) : null}
     </section>
   );
