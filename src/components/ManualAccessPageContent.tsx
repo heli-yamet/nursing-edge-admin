@@ -17,10 +17,12 @@ export function ManualAccessPageContent() {
         Accounts
       </h1>
       <p className="mt-4 max-w-2xl text-base leading-7 text-[#24313A]">
-        Grant learner access to an email that has not paid. No invitation is sent.
-        The person registers themselves, and the grant links when they verify that
-        email. If they already have an account, it links the next time they sign in.
-        Super Admins can approve or reject pending admin registrations below.
+        Grant learner access to an email that has not paid, or approve access
+        requests from the list below. Approved learners receive an invitation to
+        register; manual grants without a prior request work the same way once
+        approved. If they already have an account, access links the next time they
+        sign in. Super Admins can approve or reject pending admin registrations
+        here as well.
       </p>
       <ManualGrantForm onGranted={() => setReloadKey((value) => value + 1)} />
       {isSuperAdmin ? <AdminAccountApprovals /> : null}

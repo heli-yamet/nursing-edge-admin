@@ -34,7 +34,13 @@ function isEightDigits(value: string): boolean {
   return /^\d{8}$/.test(value);
 }
 
-export function AdminAuthForm({ mode }: { mode: Mode }) {
+export function AdminAuthForm({
+  mode,
+  nextUrl,
+}: {
+  mode: Mode;
+  nextUrl?: string;
+}) {
   const router = useRouter();
   const [step, setStep] = useState<"credentials" | "code">("credentials");
   const [email, setEmail] = useState("");
@@ -163,7 +169,7 @@ export function AdminAuthForm({ mode }: { mode: Mode }) {
       }
       if (data.result === "success" && data.token) {
         saveAdminToken(data.token);
-        router.push("/dashboard");
+        router.push(nextUrl ?? "/dashboard");
         return;
       }
       setMessage("Sign in failed. Try again.");

@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -9,7 +10,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminFetch, readAdminToken } from "@/lib/admin-session";
 
 export type AdminSession = {
@@ -29,9 +30,16 @@ const AdminSessionContext = createContext<{
   refresh: () => Promise<void>;
 } | null>(null);
 
-export function AdminSessionProvider({ children }: { children: ReactNode }) {
+function adminReturnPath(pathname: string, searchParams: URLSearchParams): string {
+  const query = searchParams.toString();
+  return query ? `${pathname}?${query}` : pathname;
+}
+
+function AdminSessionProviderInner({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const returnPath = adminReturnPath(pathname, searchParams);
   const [state, setState] = useState<SessionState>({
     phase: "loading",
     admin: null,
@@ -40,7 +48,9 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!readAdminToken()) {
       setState({ phase: "unauthorized", admin: null });
-      const next = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
+      const next = returnPath
+        ? `?next=${encodeURIComponent(returnPath)}`
+        : "";
       router.replace(`/signin${next}`);
       return;
     }
@@ -59,10 +69,12 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
       setState({ phase: "ready", admin: data.admin });
     } catch {
       setState({ phase: "unauthorized", admin: null });
-      const next = pathname ? `?next=${encodeURIComponent(pathname)}` : "";
+      const next = returnPath
+        ? `?next=${encodeURIComponent(returnPath)}`
+        : "";
       router.replace(`/signin${next}`);
     }
-  }, [pathname, router]);
+  }, [returnPath, router]);
 
   useEffect(() => {
     void refresh();
@@ -74,6 +86,14 @@ export function AdminSessionProvider({ children }: { children: ReactNode }) {
     <AdminSessionContext.Provider value={value}>
       {children}
     </AdminSessionContext.Provider>
+  );
+}
+
+export function AdminSessionProvider({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={null}>
+      <AdminSessionProviderInner>{children}</AdminSessionProviderInner>
+    </Suspense>
   );
 }
 
