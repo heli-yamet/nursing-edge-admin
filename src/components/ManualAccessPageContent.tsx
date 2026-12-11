@@ -4,12 +4,12 @@ import { AdminAccountApprovals } from "@/components/AdminAccountApprovals";
 import { AccountsLearnersTable } from "@/components/AccountsLearnersTable";
 import { ManualGrantForm } from "@/components/ManualGrantForm";
 import { useAdminSession } from "@/components/AdminSessionProvider";
-import { useLearnersDirectory } from "@/components/LearnersDirectoryProvider";
+import { useAdminLearnersDirectory } from "@/lib/use-admin-learners-directory";
 
 export function ManualAccessPageContent() {
   const session = useAdminSession();
   const isSuperAdmin = session.admin?.role === "SUPER_ADMIN";
-  const { reload } = useLearnersDirectory();
+  const { learners, error, reload, refreshKey } = useAdminLearnersDirectory();
 
   return (
     <>
@@ -26,7 +26,12 @@ export function ManualAccessPageContent() {
       </p>
       <ManualGrantForm onGranted={reload} />
       {isSuperAdmin ? <AdminAccountApprovals /> : null}
-      <AccountsLearnersTable />
+      <AccountsLearnersTable
+        learners={learners}
+        error={error}
+        refreshKey={refreshKey}
+        onReload={reload}
+      />
     </>
   );
 }

@@ -6,7 +6,7 @@ import {
   ACCOUNTS_LEARNERS_TABLE_PAGE,
   type AdminLearnerDirectoryRow,
 } from "@/lib/admin-learner-directory";
-import { useLearnersDirectory } from "@/components/LearnersDirectoryProvider";
+import { useSelectedLearner } from "@/components/LearnersDirectoryProvider";
 import { adminFetch } from "@/lib/admin-session";
 
 function whenLabel(value: string): string {
@@ -267,10 +267,19 @@ function AccountsLearnersTableBody({
   );
 }
 
-export function AccountsLearnersTable() {
+export function AccountsLearnersTable({
+  learners,
+  error,
+  refreshKey,
+  onReload,
+}: {
+  learners: AdminLearnerDirectoryRow[] | null;
+  error: string;
+  refreshKey: number;
+  onReload: () => void;
+}) {
   const router = useRouter();
-  const { learners, error, directoryVersion, selectLearner, reload } =
-    useLearnersDirectory();
+  const { selectLearner } = useSelectedLearner();
 
   const openProfile = useCallback(
     (row: AdminLearnerDirectoryRow) => {
@@ -300,10 +309,10 @@ export function AccountsLearnersTable() {
       ) : null}
       {learners.length > 0 ? (
         <AccountsLearnersTableBody
-          key={directoryVersion}
+          key={refreshKey}
           learners={learners}
           onOpenProfile={openProfile}
-          onReload={reload}
+          onReload={onReload}
         />
       ) : null}
     </section>

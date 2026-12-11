@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { FilterMenu } from "@/components/FilterMenu";
 import { useImportFocus } from "@/components/import-focus";
+import { useInfiniteAdminLoad } from "@/lib/use-infinite-admin-load";
 import { adminFetch, readAdminToken } from "@/lib/admin-session";
 
 export type AdminTeachingRow = {
@@ -78,59 +78,103 @@ function formatActedAt(value: string | null): string {
   return `${date.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 
-export function TeachingApprovalTable({
-  teachings,
-  loadError,
-}: {
-  teachings: AdminTeachingRow[];
-  loadError: string;
-}) {
-  const router = useRouter();
-  const [selected, setSelected] = useState<string[]>([]);
+export function TeachingApprovalTable() {
+  const [selected, setSelected] = useState<Map<string, AdminTeachingRow>>(
+    () => new Map(),
+  );
   const [decision, setDecision] = useState<DecisionFilter>("ALL");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
-  const visible = useMemo(
-    () =>
-      teachings.filter((row) => {
-        if (decision !== "ALL" && row.decision !== decision) {
-          return false;
-        }
-        return true;
-      }),
-    [teachings, decision],
+  const fetchPage = useCallback(
+    async (cursor: string | null, signal: AbortSignal) => {
+      const params = new URLSearchParams({ limit: "50" });
+      if (decision !== "ALL") {
+        params.set("decision", decision);
+      }
+      if (cursor) {
+        params.set("cursor", cursor);
+      }
+      const response = await adminFetch(
+        `/api/admin/teaching-decisions?${params}`,
+        { signal },
+      );
+      const data = (await response.json()) as {
+        ok?: boolean;
+        teachings?: AdminTeachingRow[];
+        next_cursor?: string | null;
+        reason?: string;
+        error?: string;
+      };
+      if (!data.ok || !data.teachings) {
+        throw new Error(data.reason ?? data.error ?? "load_failed");
+      }
+      return {
+        items: data.teachings,
+        next_cursor: data.next_cursor ?? null,
+      };
+    },
+    [decision],
   );
-  const visibleIds = visible.map(rowKey);
-  const allVisibleSelected =
-    visibleIds.length > 0 && visibleIds.every((id) => selected.includes(id));
-  const someVisibleSelected =
-    !allVisibleSelected && visibleIds.some((id) => selected.includes(id));
 
-  function toggle(id: string) {
-    setSelected((current) =>
-      current.includes(id)
-        ? current.filter((item) => item !== id)
-        : [...current, id],
-    );
+  const {
+    items: teachings,
+    status,
+    loadingMore,
+    hasMore,
+    error,
+    reload,
+    sentinelRef,
+  } = useInfiniteAdminLoad({
+    enabled: true,
+    resetKey: decision,
+    getItemId: rowKey,
+    fetchPage,
+  });
+
+  const selectedIds = useMemo(() => [...selected.keys()], [selected]);
+  const visibleIds = teachings.map(rowKey);
+  const allVisibleSelected =
+    visibleIds.length > 0 && visibleIds.every((id) => selected.has(id));
+  const someVisibleSelected =
+    !allVisibleSelected && visibleIds.some((id) => selected.has(id));
+
+  function toggle(row: AdminTeachingRow) {
+    const id = rowKey(row);
+    setSelected((current) => {
+      const next = new Map(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.set(id, row);
+      }
+      return next;
+    });
   }
 
   function toggleAllVisible() {
     setSelected((current) => {
+      const next = new Map(current);
       if (allVisibleSelected) {
-        return current.filter((id) => !visibleIds.includes(id));
+        for (const id of visibleIds) {
+          next.delete(id);
+        }
+        return next;
       }
-      return [...new Set([...current, ...visibleIds])];
+      for (const row of teachings) {
+        next.set(rowKey(row), row);
+      }
+      return next;
     });
   }
 
   function chooseDecision(next: DecisionFilter) {
     setDecision(next);
-    setSelected([]);
+    setSelected(new Map());
   }
 
   async function act(action: "approve" | "ban") {
-    const chosen = teachings.filter((row) => selected.includes(rowKey(row)));
+    const chosen = [...selected.values()];
     if (chosen.length === 0) {
       setMessage("Select teaching rows.");
       return;
@@ -161,16 +205,14 @@ export function TeachingApprovalTable({
       if (payload.ok) {
         setMessage(
           action === "approve"
-            ? `Approved ${chosen.length} ${chosen.length === 1 ? "row" : "rows"}.`
-            : `Banned ${chosen.length} ${chosen.length === 1 ? "row" : "rows"}.`,
+            ? `Approved ${chosen.length} teaching ${chosen.length === 1 ? "row" : "rows"}.`
+            : `Banned ${chosen.length} teaching ${chosen.length === 1 ? "row" : "rows"}.`,
         );
-        setSelected([]);
-        router.refresh();
+        setSelected(new Map());
+        reload();
         return;
       }
-      setMessage(
-        payload.reason ?? payload.error ?? "Could not update teaching.",
-      );
+      setMessage(payload.reason ?? payload.error ?? "Could not update teaching.");
     } catch {
       setMessage("Could not reach the server. Try again.");
     } finally {
@@ -178,27 +220,36 @@ export function TeachingApprovalTable({
     }
   }
 
+  const loadError =
+    status === "error" ? error || "Teaching rows could not be loaded." : "";
+
   return (
     <section>
       <h1 className="pt-6 text-xl font-semibold text-[#163A59]">
-        Pre-commit teaching
+        Imported teaching
       </h1>
       <p className="mt-2 text-base leading-7 text-[#24313A]">
-        {teachings.length} stored{" "}
+        {teachings.length}
+        {hasMore ? "+" : ""} loaded{" "}
         {teachings.length === 1 ? "row" : "rows"}. Approve records you, that
-        revision, and the time. Interview uses only an approved revision for the
-        served question version. Imported candidates stay unapproved until you
-        act.
+        revision, and the time. Ban clears that approval and records the ban.
       </p>
       {loadError ? (
         <p className="mt-4 text-base leading-7 text-[#8C3A3A]" role="status">
-          {loadError}
+          {loadError}{" "}
+          <button
+            type="button"
+            className="font-medium underline"
+            onClick={() => reload()}
+          >
+            Retry
+          </button>
         </p>
       ) : null}
       <div className="mt-4 flex flex-wrap gap-3">
         <button
           type="button"
-          disabled={busy || selected.length === 0}
+          disabled={busy || selectedIds.length === 0}
           onClick={() => void act("approve")}
           className="inline-flex min-h-[48px] items-center rounded-[10px] bg-[#0B7F86] px-5 text-base font-medium text-white hover:bg-[#08666C] disabled:opacity-60"
         >
@@ -206,7 +257,7 @@ export function TeachingApprovalTable({
         </button>
         <button
           type="button"
-          disabled={busy || selected.length === 0}
+          disabled={busy || selectedIds.length === 0}
           onClick={() => void act("ban")}
           className="inline-flex min-h-[48px] items-center rounded-[10px] border border-[#8C3A3A] bg-white px-5 text-base font-medium text-[#8C3A3A] hover:bg-[#F7F9FA] disabled:opacity-60"
         >
@@ -218,91 +269,109 @@ export function TeachingApprovalTable({
           {message}
         </p>
       ) : null}
-      <p className="mt-6 text-sm text-[#24313A]">{selected.length} selected</p>
-      <div className="mt-2 rounded-[10px] border border-[#D9E1E5] bg-white">
-        <table className="min-w-full text-left text-sm">
-          <thead className="sticky top-0 bg-[#F7F9FA] text-[#163A59]">
-            <tr>
-              <th className="px-3 py-2 font-medium">
-                <input
-                  type="checkbox"
-                  aria-label="Select all shown teaching rows"
-                  title="Select all shown teaching rows"
-                  checked={allVisibleSelected}
-                  ref={(input) => {
-                    if (input) {
-                      input.indeterminate = someVisibleSelected;
-                    }
-                  }}
-                  disabled={visibleIds.length === 0}
-                  onChange={toggleAllVisible}
-                />
-              </th>
-              <th className="px-3 py-2 font-medium">Teaching</th>
-              <th className="px-3 py-2 font-medium">Revision</th>
-              <th className="px-3 py-2 font-medium">Question version</th>
-              <th className="px-3 py-2 font-medium">Permanent item</th>
-              <th className="px-3 py-2 font-medium">Workbook</th>
-              <th className="px-3 py-2 font-medium">
-                <FilterMenu
-                  label="Status"
-                  value={decision}
-                  options={DECISION_FILTERS}
-                  onChange={chooseDecision}
-                />
-              </th>
-              <th className="px-3 py-2 font-medium">Admin</th>
-              <th className="px-3 py-2 font-medium">Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((row) => {
-              const id = rowKey(row);
-              return (
-                <tr key={id} className="border-t border-[#D9E1E5]">
-                  <td className="px-3 py-2 align-top">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${row.teaching_id} revision ${row.teaching_revision}`}
-                      checked={selected.includes(id)}
-                      onChange={() => toggle(id)}
-                    />
-                  </td>
-                  <td className="px-3 py-2 align-top whitespace-nowrap">
-                    {row.teaching_id}
-                  </td>
-                  <td className="px-3 py-2 align-top">{row.teaching_revision}</td>
-                  <td className="px-3 py-2 align-top">
-                    <QuestionJump questionVersionId={row.question_version} />
-                  </td>
-                  <td className="px-3 py-2 align-top font-mono text-xs">
-                    {row.permanent_item_id}
-                  </td>
-                  <td className="px-3 py-2 align-top">
-                    {statusLabel(row.workbook_status)}
-                  </td>
-                  <td className="px-3 py-2 align-top">
-                    {decisionLabel(row.decision)}
-                  </td>
-                  <td className="px-3 py-2 align-top" title={row.admin_id ?? ""}>
-                    {row.admin_id ?? ""}
-                  </td>
-                  <td className="px-3 py-2 align-top whitespace-nowrap">
-                    {formatActedAt(row.acted_at)}
+      <p className="mt-6 text-sm text-[#24313A]">{selectedIds.length} selected</p>
+      {status === "loading" && teachings.length === 0 ? (
+        <p className="mt-4 text-base text-[#66727A]">Loading teaching…</p>
+      ) : (
+        <div className="mt-2 rounded-[10px] border border-[#D9E1E5] bg-white">
+          <table className="min-w-full text-left text-sm">
+            <thead className="sticky top-0 bg-[#F7F9FA] text-[#163A59]">
+              <tr>
+                <th className="px-3 py-2 font-medium">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all shown teaching rows"
+                    title="Select all shown teaching rows"
+                    checked={allVisibleSelected}
+                    ref={(input) => {
+                      if (input) {
+                        input.indeterminate = someVisibleSelected;
+                      }
+                    }}
+                    disabled={visibleIds.length === 0}
+                    onChange={toggleAllVisible}
+                  />
+                </th>
+                <th className="px-3 py-2 font-medium">Teaching</th>
+                <th className="px-3 py-2 font-medium">Revision</th>
+                <th className="px-3 py-2 font-medium">Question version</th>
+                <th className="px-3 py-2 font-medium">Item</th>
+                <th className="px-3 py-2 font-medium">Workbook status</th>
+                <th className="px-3 py-2 font-medium">
+                  <FilterMenu
+                    label="Decision"
+                    value={decision}
+                    options={DECISION_FILTERS}
+                    onChange={chooseDecision}
+                  />
+                </th>
+                <th className="px-3 py-2 font-medium">Admin</th>
+                <th className="px-3 py-2 font-medium">Time</th>
+              </tr>
+            </thead>
+            <tbody>
+              {teachings.map((row) => {
+                const id = rowKey(row);
+                return (
+                  <tr key={id} className="border-t border-[#D9E1E5]">
+                    <td className="px-3 py-2 align-top">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${row.teaching_id} revision ${row.teaching_revision}`}
+                        checked={selected.has(id)}
+                        onChange={() => toggle(row)}
+                      />
+                    </td>
+                    <td className="px-3 py-2 align-top whitespace-nowrap">
+                      {row.teaching_id}
+                    </td>
+                    <td className="px-3 py-2 align-top">{row.teaching_revision}</td>
+                    <td className="px-3 py-2 align-top">
+                      <QuestionJump questionVersionId={row.question_version} />
+                    </td>
+                    <td className="px-3 py-2 align-top whitespace-nowrap">
+                      {row.permanent_item_id}
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      {statusLabel(row.workbook_status)}
+                    </td>
+                    <td className="px-3 py-2 align-top">
+                      {decisionLabel(row.decision)}
+                    </td>
+                    <td
+                      className="px-3 py-2 align-top"
+                      title={row.admin_id ?? ""}
+                    >
+                      {row.admin_id ?? ""}
+                    </td>
+                    <td className="px-3 py-2 align-top whitespace-nowrap">
+                      {formatActedAt(row.acted_at)}
+                    </td>
+                  </tr>
+                );
+              })}
+              {hasMore || loadingMore ? (
+                <tr className="border-t border-[#D9E1E5]">
+                  <td colSpan={10} className="px-3 py-4 text-[#66727A]">
+                    <div ref={sentinelRef}>
+                      {loadingMore
+                        ? "Loading more teaching rows…"
+                        : "Scroll for more teaching rows…"}
+                    </div>
                   </td>
                 </tr>
-              );
-            })}
-            {visible.length === 0 ? (
-              <tr>
-                <td className="px-3 py-4 text-[#24313A]" colSpan={9}>
-                  No teaching rows to show.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </div>
+              ) : null}
+              {teachings.length === 0 && status === "ready" ? (
+                <tr>
+                  <td className="px-3 py-4 text-[#24313A]" colSpan={10}>
+                    No teaching rows to show.
+                  </td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

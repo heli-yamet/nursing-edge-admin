@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useDeferredValue,
   useEffect,
   useId,
@@ -8,12 +9,14 @@ import {
   useRef,
   useState,
 } from "react";
-import { useLearnersDirectory } from "@/components/LearnersDirectoryProvider";
+import { useSelectedLearner } from "@/components/LearnersDirectoryProvider";
+import { useAdminLearnersDirectory } from "@/lib/use-admin-learners-directory";
 import {
   LEARNER_COMBOBOX_OPTION_CAP,
   learnerDirectoryLabel,
   matchesDirectoryFilter,
 } from "@/lib/admin-learner-directory";
+import { useInfiniteAdminLoad } from "@/lib/use-infinite-admin-load";
 import { adminFetch, readAdminToken } from "@/lib/admin-session";
 
 function sessionTypeLabel(type: string): string {
@@ -62,7 +65,7 @@ type TimelineSkip = {
 
 type TimelineEntry = TimelineAttempt | TimelineSkip;
 
-type LearnerPayload = {
+type LearnerProfile = {
   learner_id: string;
   email: string;
   first_name: string;
@@ -77,7 +80,6 @@ type LearnerPayload = {
     active_review_cycles: number;
     completed_review_cycles: number;
   };
-  timeline: TimelineEntry[];
 };
 
 type ReviewTrace = {
@@ -138,8 +140,15 @@ function whenLabel(value: string): string {
   return date.toLocaleString();
 }
 
+function timelineEntryId(entry: TimelineEntry): string {
+  if (entry.kind === "attempt") {
+    return entry.attempt_id;
+  }
+  return `skip:${entry.session_id}:${entry.position}`;
+}
+
 async function fetchLearnerProfile(emailParam: string): Promise<{
-  learner?: LearnerPayload;
+  learner?: LearnerProfile;
   message?: string;
 }> {
   if (!readAdminToken()) {
@@ -153,7 +162,7 @@ async function fetchLearnerProfile(emailParam: string): Promise<{
     ok?: boolean;
     reason?: string;
     error?: string;
-    learner?: Omit<LearnerPayload, "timeline">;
+    learner?: LearnerProfile;
   };
   if (!profilePayload.ok || !profilePayload.learner) {
     return {
@@ -163,49 +172,164 @@ async function fetchLearnerProfile(emailParam: string): Promise<{
         "Could not load that learner.",
     };
   }
+  return { learner: profilePayload.learner };
+}
 
-  const timeline: TimelineEntry[] = [];
-  let cursor: string | null = null;
-  for (;;) {
-    const timelineParams = new URLSearchParams({
-      email: emailParam,
-      limit: "100",
-    });
-    if (cursor) {
-      timelineParams.set("cursor", cursor);
-    }
-    const timelineResponse = await adminFetch(
-      `/api/admin/learners/timeline?${timelineParams}`,
-    );
-    const timelinePayload = (await timelineResponse.json()) as {
-      ok?: boolean;
-      reason?: string;
-      error?: string;
-      items?: TimelineEntry[];
-      next_cursor?: string | null;
-    };
-    if (!timelinePayload.ok || !timelinePayload.items) {
-      return {
-        message:
-          timelinePayload.reason ??
-          timelinePayload.error ??
-          "Could not load learner activity.",
+function LearnerActivityTimeline({
+  email,
+  showIds,
+  traceBusy,
+  onOpenTrace,
+}: {
+  email: string;
+  showIds: boolean;
+  traceBusy: boolean;
+  onOpenTrace: (cycleId: string) => void;
+}) {
+  const fetchPage = useCallback(
+    async (cursor: string | null, signal: AbortSignal) => {
+      const params = new URLSearchParams({ email, limit: "50" });
+      if (cursor) {
+        params.set("cursor", cursor);
+      }
+      const response = await adminFetch(
+        `/api/admin/learners/timeline?${params}`,
+        { signal },
+      );
+      const payload = (await response.json()) as {
+        ok?: boolean;
+        items?: TimelineEntry[];
+        next_cursor?: string | null;
+        reason?: string;
+        error?: string;
       };
-    }
-    timeline.push(...timelinePayload.items);
-    cursor = timelinePayload.next_cursor ?? null;
-    if (!cursor) {
-      break;
-    }
+      if (!payload.ok || !payload.items) {
+        throw new Error(
+          payload.reason ?? payload.error ?? "Could not load learner activity.",
+        );
+      }
+      return {
+        items: payload.items,
+        next_cursor: payload.next_cursor ?? null,
+      };
+    },
+    [email],
+  );
+
+  const {
+    items: timeline,
+    status,
+    loadingMore,
+    hasMore,
+    error,
+    reload,
+    sentinelRef,
+  } = useInfiniteAdminLoad({
+    enabled: email.trim() !== "",
+    resetKey: email,
+    getItemId: timelineEntryId,
+    fetchPage,
+  });
+
+  if (status === "loading" && timeline.length === 0) {
+    return (
+      <p className="mt-2 text-base text-[#66727A]">Loading activity…</p>
+    );
   }
 
-  timeline.sort((left, right) => left.at.localeCompare(right.at));
-  return { learner: { ...profilePayload.learner, timeline } };
+  if (status === "error") {
+    return (
+      <p className="mt-2 text-base text-[#8B2E2E]" role="status">
+        {error}{" "}
+        <button
+          type="button"
+          className="font-medium underline"
+          onClick={() => reload()}
+        >
+          Retry
+        </button>
+      </p>
+    );
+  }
+
+  if (timeline.length === 0 && status === "ready") {
+    return (
+      <p className="mt-2 text-base text-[#66727A]">No committed activity yet.</p>
+    );
+  }
+
+  return (
+    <ol className="mt-4 flex flex-col gap-3">
+      {timeline.map((entry) =>
+        entry.kind === "support_skip" ? (
+          <li
+            key={timelineEntryId(entry)}
+            className="rounded-[10px] border border-[#D9E1E5] bg-[#F7F9FA] p-4"
+          >
+            <p className="text-sm text-[#66727A]">{whenLabel(entry.at)}</p>
+            <p className="mt-1 font-medium text-[#163A59]">
+              Physiology support skipped
+            </p>
+            <p className="mt-1 text-base text-[#24313A]">{entry.summary}</p>
+            <p className="mt-2 text-sm text-[#24313A]">{entry.question_label}</p>
+          </li>
+        ) : (
+          <li
+            key={timelineEntryId(entry)}
+            className="rounded-[10px] border border-[#D9E1E5] bg-white p-4"
+          >
+            <p className="text-sm text-[#66727A]">{whenLabel(entry.at)}</p>
+            <p className="mt-1 text-base text-[#24313A]">
+              {sessionTypeLabel(entry.session_type)} ·{" "}
+              {entry.correct ? "Correct" : "Incorrect"} · {entry.six_state_label}
+            </p>
+            <p className="mt-2 text-sm text-[#24313A]">{entry.question_label}</p>
+            {entry.review_effect ? (
+              <p className="mt-2 text-sm font-medium text-[#08666C]">
+                {entry.review_effect}
+              </p>
+            ) : null}
+            {entry.interviews.length > 0 ? (
+              <ul className="mt-2 list-disc pl-5 text-sm text-[#24313A]">
+                {entry.interviews.map((step) => (
+                  <li key={step.delivery_id}>
+                    {step.label} · {whenLabel(step.delivered_at)}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {entry.cycle_id ? (
+              <button
+                type="button"
+                disabled={traceBusy}
+                onClick={() => onOpenTrace(entry.cycle_id!)}
+                className="mt-3 text-sm font-semibold text-[#0B7F86] underline disabled:opacity-60"
+              >
+                Review Trace
+              </button>
+            ) : null}
+            {showIds ? (
+              <p className="mt-2 font-mono text-xs text-[#66727A]">
+                attempt {entry.attempt_id} · version {entry.question_version_id}
+              </p>
+            ) : null}
+          </li>
+        ),
+      )}
+      {hasMore || loadingMore ? (
+        <li className="rounded-[10px] border border-dashed border-[#D9E1E5] p-4 text-center text-sm text-[#66727A]">
+          <div ref={sentinelRef}>
+            {loadingMore ? "Loading more activity…" : "Scroll for older activity…"}
+          </div>
+        </li>
+      ) : null}
+    </ol>
+  );
 }
 
 export function LearnersPanel() {
-  const { learners: directory, selectedEmail, selectLearner } =
-    useLearnersDirectory();
+  const { selectedEmail, selectLearner } = useSelectedLearner();
+  const { learners: directory } = useAdminLearnersDirectory();
   const [query, setQuery] = useState("");
   const [listOpen, setListOpen] = useState(false);
   const deferredQuery = useDeferredValue(query);
@@ -213,7 +337,7 @@ export function LearnersPanel() {
   const [message, setMessage] = useState("");
   const [learnerCache, setLearnerCache] = useState<{
     email: string;
-    data: LearnerPayload;
+    data: LearnerProfile;
   } | null>(null);
   const [trace, setTrace] = useState<ReviewTrace | null>(null);
   const [traceBusy, setTraceBusy] = useState(false);
@@ -250,6 +374,18 @@ export function LearnersPanel() {
   const exactMatch = profileRows.some(
     (row) => row.email.toLowerCase() === trimmedQuery,
   );
+
+  useEffect(() => {
+    if (!selectedEmail || directory === null) {
+      return;
+    }
+    const row = directory.find(
+      (entry) => entry.email === selectedEmail && entry.profile_available,
+    );
+    if (row) {
+      setQuery((current) => current || learnerDirectoryLabel(row));
+    }
+  }, [directory, selectedEmail]);
 
   useEffect(() => {
     if (!selectedEmail) {
@@ -508,67 +644,12 @@ export function LearnersPanel() {
 
           <div>
             <h3 className="text-lg font-semibold text-[#163A59]">Activity timeline</h3>
-            {learner.timeline.length === 0 ? (
-              <p className="mt-2 text-base text-[#66727A]">No committed activity yet.</p>
-            ) : (
-              <ol className="mt-4 flex flex-col gap-3">
-                {learner.timeline.map((entry) =>
-                  entry.kind === "support_skip" ? (
-                    <li
-                      key={`skip-${entry.session_id}-${entry.position}`}
-                      className="rounded-[10px] border border-[#D9E1E5] bg-[#F7F9FA] p-4"
-                    >
-                      <p className="text-sm text-[#66727A]">{whenLabel(entry.at)}</p>
-                      <p className="mt-1 font-medium text-[#163A59]">Physiology support skipped</p>
-                      <p className="mt-1 text-base text-[#24313A]">{entry.summary}</p>
-                      <p className="mt-2 text-sm text-[#24313A]">{entry.question_label}</p>
-                    </li>
-                  ) : (
-                    <li
-                      key={entry.attempt_id}
-                      className="rounded-[10px] border border-[#D9E1E5] bg-white p-4"
-                    >
-                      <p className="text-sm text-[#66727A]">{whenLabel(entry.at)}</p>
-                      <p className="mt-1 text-base text-[#24313A]">
-                        {sessionTypeLabel(entry.session_type)} ·{" "}
-                        {entry.correct ? "Correct" : "Incorrect"} ·{" "}
-                        {entry.six_state_label}
-                      </p>
-                      <p className="mt-2 text-sm text-[#24313A]">{entry.question_label}</p>
-                      {entry.review_effect ? (
-                        <p className="mt-2 text-sm font-medium text-[#08666C]">
-                          {entry.review_effect}
-                        </p>
-                      ) : null}
-                      {entry.interviews.length > 0 ? (
-                        <ul className="mt-2 list-disc pl-5 text-sm text-[#24313A]">
-                          {entry.interviews.map((step) => (
-                            <li key={step.delivery_id}>
-                              {step.label} · {whenLabel(step.delivered_at)}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                      {entry.cycle_id ? (
-                        <button
-                          type="button"
-                          disabled={traceBusy}
-                          onClick={() => openTrace(entry.cycle_id!)}
-                          className="mt-3 text-sm font-semibold text-[#0B7F86] underline disabled:opacity-60"
-                        >
-                          Review Trace
-                        </button>
-                      ) : null}
-                      {showIds ? (
-                        <p className="mt-2 font-mono text-xs text-[#66727A]">
-                          attempt {entry.attempt_id} · version {entry.question_version_id}
-                        </p>
-                      ) : null}
-                    </li>
-                  ),
-                )}
-              </ol>
-            )}
+            <LearnerActivityTimeline
+              email={learner.email}
+              showIds={showIds}
+              traceBusy={traceBusy}
+              onOpenTrace={openTrace}
+            />
           </div>
         </section>
       ) : null}

@@ -1,20 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useAdminSession } from "@/components/AdminSessionProvider";
 import { ContentClearAllPanel } from "@/components/ContentClearAllPanel";
 import { ContentImportForm } from "@/components/ContentImportForm";
 import { EligibilitySummary } from "@/components/EligibilitySummary";
 import { ImportTabs } from "@/components/ImportTabs";
 import { ImportedQuestionsTable } from "@/components/ImportedQuestionsTable";
-import {
-  LinkApprovalTable,
-  type AdminLinkRow,
-} from "@/components/LinkApprovalTable";
-import {
-  TeachingApprovalTable,
-  type AdminTeachingRow,
-} from "@/components/TeachingApprovalTable";
+import { LinkApprovalTable } from "@/components/LinkApprovalTable";
+import { TeachingApprovalTable } from "@/components/TeachingApprovalTable";
 import { PriorBatches } from "@/components/PriorBatches";
 import { adminFetch } from "@/lib/admin-session";
 
@@ -57,14 +51,6 @@ export function ContentImportsWorkspace() {
   const [batches, setBatches] = useState<ImportBatch[]>([]);
   const [questions, setQuestions] = useState<ImportedQuestion[]>([]);
   const [eligibility, setEligibility] = useState<EligibilityReport | null>(null);
-  const [linksState, setLinksState] = useState<
-    "idle" | "loading" | "ready" | "error"
-  >("idle");
-  const [links, setLinks] = useState<AdminLinkRow[]>([]);
-  const [teachingState, setTeachingState] = useState<
-    "idle" | "loading" | "ready" | "error"
-  >("idle");
-  const [teachings, setTeachings] = useState<AdminTeachingRow[]>([]);
 
   useEffect(() => {
     if (session.phase !== "ready") {
@@ -100,65 +86,8 @@ export function ContentImportsWorkspace() {
     };
   }, [session.phase]);
 
-  const loadLinks = useCallback(async () => {
-    if (linksState === "loading" || linksState === "ready") {
-      return;
-    }
-    setLinksState("loading");
-    try {
-      const response = await adminFetch("/api/admin/link-decisions");
-      const data = (await response.json()) as {
-        ok?: boolean;
-        links?: AdminLinkRow[];
-      };
-      if (data.ok) {
-        setLinks(data.links ?? []);
-        setLinksState("ready");
-      } else {
-        setLinksState("error");
-      }
-    } catch {
-      setLinksState("error");
-    }
-  }, [linksState]);
-
-  const loadTeaching = useCallback(async () => {
-    if (teachingState === "loading" || teachingState === "ready") {
-      return;
-    }
-    setTeachingState("loading");
-    try {
-      const response = await adminFetch("/api/admin/teaching-decisions");
-      const data = (await response.json()) as {
-        ok?: boolean;
-        teachings?: AdminTeachingRow[];
-      };
-      if (data.ok) {
-        setTeachings(data.teachings ?? []);
-        setTeachingState("ready");
-      } else {
-        setTeachingState("error");
-      }
-    } catch {
-      setTeachingState("error");
-    }
-  }, [teachingState]);
-
-  const onTabChange = useCallback(
-    (tab: "questions" | "links" | "teaching") => {
-      if (tab === "links") {
-        void loadLinks();
-      }
-      if (tab === "teaching") {
-        void loadTeaching();
-      }
-    },
-    [loadLinks, loadTeaching],
-  );
-
   return (
     <ImportTabs
-      onTabChange={onTabChange}
       questions={
         <>
           <h1 className="pt-6 text-xl font-semibold text-[#163A59]">
@@ -183,28 +112,8 @@ export function ContentImportsWorkspace() {
           )}
         </>
       }
-      links={
-        linksState === "idle" || linksState === "loading" ? (
-          <p className="pt-6 text-base text-[#66727A]">Loading links…</p>
-        ) : (
-          <LinkApprovalTable
-            links={links}
-            loadError={linksState === "error" ? "Links could not be loaded." : ""}
-          />
-        )
-      }
-      teaching={
-        teachingState === "idle" || teachingState === "loading" ? (
-          <p className="pt-6 text-base text-[#66727A]">Loading teaching…</p>
-        ) : (
-          <TeachingApprovalTable
-            teachings={teachings}
-            loadError={
-              teachingState === "error" ? "Teaching rows could not be loaded." : ""
-            }
-          />
-        )
-      }
+      links={<LinkApprovalTable />}
+      teaching={<TeachingApprovalTable />}
     />
   );
 }
