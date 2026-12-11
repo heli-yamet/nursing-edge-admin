@@ -7,6 +7,7 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { mergeUniqueById } from "@/lib/infinite-admin-merge";
 
 export type InfiniteAdminPage<T> = {
   items: T[];
@@ -46,22 +47,8 @@ export function useInfiniteAdminLoad<T>(input: {
   const fetchPage = input.fetchPage;
 
   const appendUnique = useCallback(
-    (previous: T[], incoming: T[]) => {
-      if (incoming.length === 0) {
-        return previous;
-      }
-      const seen = new Set(previous.map((item) => getItemId(item)));
-      const merged = [...previous];
-      for (const item of incoming) {
-        const id = getItemId(item);
-        if (seen.has(id)) {
-          continue;
-        }
-        seen.add(id);
-        merged.push(item);
-      }
-      return merged;
-    },
+    (previous: T[], incoming: T[]) =>
+      mergeUniqueById(previous, incoming, getItemId),
     [getItemId],
   );
 
